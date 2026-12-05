@@ -136,6 +136,20 @@ function roster_(staticId) {
     reprimandUntil: r[4] instanceof Date ? r[4] : null };
 }
 
+/** Боєць автоматично з'являється в «Особовому складі» після першої подачі; нік/звання/підрозділ оновлюються */
+function upsertRoster_(sid, nick, rank, unit) {
+  const s = ss_().getSheetByName(S.ROSTER);
+  if (!s) return;
+  const n = s.getLastRow() - 1;
+  const ids = n > 0 ? s.getRange(2, 1, n, 1).getValues().map(r => String(r[0]).trim()) : [];
+  const i = ids.indexOf(sid);
+  if (i >= 0) { s.getRange(i + 2, 2, 1, 3).setValues([[nick, rank, unit]]); return; }
+  let row = ids.indexOf('') >= 0 ? ids.indexOf('') + 2 : n + 2;
+  if (row < 2) row = 2;
+  if (s.getMaxRows() < row) s.insertRowsAfter(s.getMaxRows(), 20);
+  s.getRange(row, 1, 1, 4).setValues([[sid, nick, rank, unit]]);
+}
+
 function isClosed_(st) {
   if (!st.open) return 'Подачу через сайт тимчасово закрито керівництвом.';
   const now = new Date();
@@ -263,6 +277,7 @@ function submit(payload) {
     if (s.getMaxRows() < r0 + out.length) s.insertRowsAfter(s.getMaxRows(), out.length + 50);
     s.getRange(r0, 1, out.length, 7).setValues(out);
     s.getRange(r0, COL.PROOF, extra.length, 5).setValues(extra);
+    upsertRoster_(sid, nick, rank, unit);
     SpreadsheetApp.flush();
     dropCache_();
     return { ok: true, rows: [r0, r0 + out.length - 1], points: pts, sum: pts * st.price };
@@ -288,7 +303,7 @@ function doPost(e) {
     const adm = {
       adminData: adminData_, setStatus: setStatus_, saveMatrix: saveMatrix_, saveSettings: saveSettings_,
       archive: () => { weeklyArchive(); return adminData_(); }, row: r => rowDetail_(r), archiveRows: r => ({ name: r.name, rows: weekRows_(archiveSheet_(r.name).getName()) }),
-      setPassword: setPassword_, saveRoster: saveRoster_, logout: r => { CacheService.getScriptCache().remove('t_' + r.token); return true; },
+      setPassword: setPassword_, saveRoster: saveRoster_, setNote: setNote_, logout: r => { CacheService.getScriptCache().remove('t_' + r.token); return true; },
     };
     if (!adm[a]) throw new Error('Невідома дія');
     checkToken_(req.token);
@@ -377,6 +392,19 @@ function setStatus_(r) {
   });
   SpreadsheetApp.flush();
   return { ok: true, checker };
+}
+
+/** Коментар до звіту: r = {sheet?, rows:[...], note} — пишеться в усі рядки цього звіту, статус не змінюється */
+function setNote_(r) {
+  const s = r.sheet ? archiveSheet_(r.sheet) : sh_(S.WEEK);
+  const last = lastDataRow_(s);
+  const note = String(r.note || '').slice(0, 300);
+  (r.rows || []).forEach(x => {
+    const row = Number(x);
+    if (!(row >= 2 && row <= last)) throw new Error('Рядок ' + row + ' не існує');
+    s.getRange(row, COL.NOTE).setValue(note);
+  });
+  return { ok: true };
 }
 
 /** Один рядок (свіжі дані для перегляду звіту) */
@@ -602,6 +630,14 @@ function setup() {
     ro.getRange('C2:C').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(RANKS, true).build());
     ro.getRange('D2:D').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(UNITS, true).build());
   }
+  // Премія за поточний тиждень (рахується з «Поточного тижня», після архівації сама обнуляється)
+  const W = "'" + S.WEEK + "'!";
+  ro.getRange('G1:H1').setValues([['Схвалено балів (тиждень)', 'До виплати за тиждень, $']])
+    .setFontWeight('bold').setBackground('#1f3a2e').setFontColor('#ffffff');
+  ro.getRange('G2').setFormula('=ARRAYFORMULA(IF(A2:A="","",SUMIFS(' + W + 'H2:H,' + W + 'C2:C,A2:A&"",' + W + 'L2:L,"Схвалено")))');
+  ro.getRange('H2').setFormula('=ARRAYFORMULA(IF(A2:A="","",SUMIFS(' + W + 'I2:I,' + W + 'C2:C,A2:A&"",' + W + 'L2:L,"Схвалено")))');
+  ro.getRange('H2:H').setNumberFormat('#,##0 "$"');
+  ro.setColumnWidth(7, 190); ro.setColumnWidth(8, 200);
 
   // --- Поточний тиждень
   const ws = get(S.WEEK);
@@ -649,6 +685,7 @@ function setup() {
   ]);
   ws.getRange('Q6:Q8').setNumberFormat('#,##0 "$"');
   ws.getRange('P1').setFontWeight('bold');
+  ws.getRange('P9').setValue('ВІДОМІСТЬ НА ВИПЛАТУ (лише схвалене)').setFontWeight('bold');
   ws.getRange('P10').setFormula(
     '=IFERROR(QUERY(A2:N,"select C, B, sum(H), sum(I) where L = \'Схвалено\' group by C, B order by sum(H) desc ' +
     'label C \'Static ID\', B \'Нік\', sum(H) \'Бали\', sum(I) \'До виплати, $\'",0),"Ще немає схвалених подач")');
