@@ -106,6 +106,7 @@ function weekRows_(name) {
     out.push({
       row: i + 2,
       time: r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, 'dd.MM HH:mm') : String(r[0]),
+      ts: r[0] instanceof Date ? r[0].getTime() : 0,
       nick: String(r[1]), static: String(r[2]).trim(), rank: String(r[3]), unit: String(r[4]),
       code: task.split(' · ')[0].trim(), task: task, qty: Number(r[6]) || 0,
       pts: Number(r[7]) || 0, sum: Number(r[8]) || 0, proof: String(r[9]), src: String(r[10]),
