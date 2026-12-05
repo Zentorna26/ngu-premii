@@ -96,7 +96,7 @@ function matrix_() {
 /** Дані поточного тижня: [{row, time, nick, static, rank, unit, code, task, qty, pts, sum, proof, src, status, checker, note}] */
 function weekRows_(name) {
   const s = sh_(name || S.WEEK);
-  const last = s.getMaxRows();
+  const last = s.getLastRow();
   if (last < 2) return [];
   const vals = s.getRange(2, 1, last - 1, 14).getValues();
   const out = [];
@@ -116,7 +116,7 @@ function weekRows_(name) {
 }
 
 function lastDataRow_(s) {
-  const last = s.getMaxRows();
+  const last = s.getLastRow();
   if (last < 2) return 1;
   const vals = s.getRange(2, 1, last - 1, 7).getValues();
   for (let i = vals.length - 1; i >= 0; i--) {
@@ -146,6 +146,17 @@ function isClosed_(st) {
   return '';
 }
 
+/* Кеш конфігу на 60 с: сайт відкривається миттєво; будь-яка зміна кеш скидає */
+function dropCache_() { try { CacheService.getScriptCache().remove('cfg'); } catch (e) {} }
+function getConfigCached_() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get('cfg');
+  if (hit) return JSON.parse(hit);
+  const cfg = getConfig();
+  try { c.put('cfg', JSON.stringify(cfg), 60); } catch (e) {}
+  return cfg;
+}
+
 /** Сайт: конфіг + підсумок тижня */
 function getConfig() {
   const st = settings_();
@@ -160,8 +171,8 @@ function getConfig() {
   };
 }
 
-function weekSummary_() {
-  const rows = weekRows_();
+function weekSummary_(rows) {
+  rows = rows || weekRows_();
   const people = {};
   let approvedPts = 0, approvedSum = 0, pending = 0, rejected = 0;
   rows.forEach(r => {
@@ -220,7 +231,8 @@ function submit(payload) {
     const m = {};
     matrix_().forEach(x => { m[x.code] = x; });
     const already = {};
-    weekRows_().forEach(r => {
+    const cur = weekRows_();
+    cur.forEach(r => {
       if (r.static === sid && r.status !== 'Відхилено') already[r.code] = (already[r.code] || 0) + r.qty;
     });
 
@@ -251,7 +263,8 @@ function submit(payload) {
     s.getRange(r0, 1, out.length, 7).setValues(out);
     s.getRange(r0, COL.PROOF, extra.length, 5).setValues(extra);
     SpreadsheetApp.flush();
-    return { ok: true, rows: [r0, r0 + out.length - 1], points: pts, sum: pts * st.price, week: weekSummary_() };
+    dropCache_();
+    return { ok: true, rows: [r0, r0 + out.length - 1], points: pts, sum: pts * st.price };
   } finally {
     lock.releaseLock();
   }
@@ -269,16 +282,18 @@ function doPost(e) {
   try { req = JSON.parse(e.postData && e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'Поганий запит' }); }
   try {
     const a = String(req.a || '');
-    const pub = { config: getConfig, lookup: r => lookup(r.static), submit: r => submit(r.data || {}), login: r => login_(r.password) };
+    const pub = { config: getConfigCached_, lookup: r => lookup(r.static), submit: r => submit(r.data || {}), login: r => login_(r.password) };
     if (pub[a]) return json_({ ok: true, data: pub[a](req) });
     const adm = {
       adminData: adminData_, setStatus: setStatus_, saveMatrix: saveMatrix_, saveSettings: saveSettings_,
-      archive: () => { weeklyArchive(); return adminData_(); }, archiveRows: r => ({ name: r.name, rows: weekRows_(archiveSheet_(r.name).getName()) }),
+      archive: () => { weeklyArchive(); return adminData_(); }, row: r => rowDetail_(r), archiveRows: r => ({ name: r.name, rows: weekRows_(archiveSheet_(r.name).getName()) }),
       setPassword: setPassword_, saveRoster: saveRoster_, logout: r => { CacheService.getScriptCache().remove('t_' + r.token); return true; },
     };
     if (!adm[a]) throw new Error('Невідома дія');
     checkToken_(req.token);
-    return json_({ ok: true, data: adm[a](req) });
+    const out = adm[a](req);
+    if (a !== 'adminData' && a !== 'archiveRows' && a !== 'row') dropCache_();
+    return json_({ ok: true, data: out });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }
@@ -333,10 +348,11 @@ function adminData_() {
     static: String(r[0]), nick: String(r[1]), rank: String(r[2]), unit: String(r[3]),
     reprimand: r[4] instanceof Date ? Utilities.formatDate(r[4], TZ, 'yyyy-MM-dd') : '', note: String(r[5] || ''),
   })) : [];
+  const rows = weekRows_(S.WEEK);
   return {
-    rows: weekRows_(S.WEEK), matrix, archives, roster,
+    rows, matrix, archives, roster,
     settings: { price: st.price, fund: st.fund, deadlineHour: st.deadlineHour, open: st.open, weekLabel: st.weekLabel },
-    sheetUrl: ss_().getUrl(), week: weekSummary_(),
+    sheetUrl: ss_().getUrl(), week: weekSummary_(rows),
   };
 }
 
@@ -359,7 +375,13 @@ function setStatus_(r) {
     if (it.note !== undefined) s.getRange(row, COL.NOTE).setValue(String(it.note).slice(0, 300));
   });
   SpreadsheetApp.flush();
-  return r.sheet ? { name: r.sheet, rows: weekRows_(s.getName()) } : adminData_();
+  return { ok: true, checker };
+}
+
+/** Один рядок (свіжі дані для перегляду звіту) */
+function rowDetail_(r) {
+  const name = r.sheet ? archiveSheet_(r.sheet).getName() : S.WEEK;
+  return weekRows_(name).find(x => x.row === Number(r.row)) || null;
 }
 
 function saveMatrix_(r) {
@@ -384,7 +406,7 @@ function saveMatrix_(r) {
     s.getRange(2, 8, list.length, 1).insertCheckboxes();
     s.getRange(2, 8, list.length, 1).setValues(list.map(m => [m[7]]));
   }
-  return adminData_();
+  return { ok: true };
 }
 
 function saveSettings_(r) {
@@ -394,7 +416,7 @@ function saveSettings_(r) {
   if (!(fund >= 0)) throw new Error('Невірний ліміт фонду');
   if (!(h >= 0 && h <= 24)) throw new Error('Година дедлайну 0–24');
   sh_(S.SETTINGS).getRange('B2:B5').setValues([[price], [fund], [h], [x.open === false ? 'НІ' : 'ТАК']]);
-  return adminData_();
+  return { ok: true };
 }
 
 function saveRoster_(r) {
@@ -409,28 +431,39 @@ function saveRoster_(r) {
     if (s.getMaxRows() < list.length + 1) s.insertRowsAfter(s.getMaxRows(), list.length + 10);
     s.getRange(2, 1, list.length, 6).setValues(list);
   }
-  return adminData_();
+  return { ok: true };
 }
 
 /* ===================== ТАБЛИЦЯ: ручне заповнення ===================== */
 
-/** Простий тригер: якщо людина заповнює рядок вручну — ставимо час і «Вручну» */
+/**
+ * Тригер редагування: людина заповнює рядок вручну — ставимо дату й час подачі, «Вручну», «На перевірці»,
+ * кількість 1 (якщо не вказана). Бали й суму рахують формули в H2/I2 за аркушем «Матриця».
+ */
 function onSheetEdit(e) {
   try {
     const s = e.range.getSheet();
-    if (s.getName() !== S.WEEK) return;
-    const r = e.range.getRow(), c = e.range.getColumn();
-    if (r < 2 || c < COL.NICK || c > COL.QTY) return;
+    const name = s.getName();
+    if (name === S.MATRIX || name === S.SETTINGS || name === S.ROSTER) { dropCache_(); return; }
+    if (name !== S.WEEK) return;
+    const r = e.range.getRow(), c = e.range.getColumn(), c2 = e.range.getLastColumn();
     const nr = e.range.getNumRows();
-    for (let i = 0; i < nr; i++) {
-      const row = r + i;
-      const a = s.getRange(row, COL.TIME);
-      if (a.getValue() === '') {
-        a.setValue(new Date());
-        s.getRange(row, COL.SRC).setValue('Вручну');
-      }
-    }
-  } catch (err) { /* не заважаємо редагуванню */ }
+    if (r + nr - 1 < 2) return;
+    dropCache_();
+    if (c2 < COL.NICK || c > COL.QTY) return;
+    const r0 = Math.max(2, r), n = r + nr - r0;
+    const vals = s.getRange(r0, 1, n, 14).getValues();
+    const now = new Date();
+    vals.forEach((v, i) => {
+      const filled = v.slice(COL.NICK - 1, COL.QTY).some(x => x !== '');
+      if (!filled) return;
+      const row = r0 + i;
+      if (v[COL.TIME - 1] === '') s.getRange(row, COL.TIME).setValue(now);
+      if (v[COL.SRC - 1] === '') s.getRange(row, COL.SRC).setValue('Вручну');
+      if (v[COL.STATUS - 1] === '') s.getRange(row, COL.STATUS).setValue('На перевірці');
+      if (v[COL.TASK - 1] !== '' && v[COL.QTY - 1] === '') s.getRange(row, COL.QTY).setValue(1);
+    });
+  } catch (err) { console.error(err); }
 }
 
 function onSheetOpen() {
@@ -514,6 +547,7 @@ function weeklyArchive() {
     sh_(S.SETTINGS).getRange('B6').setValue(next);
     ws.getRange('Q2').setValue(next);
     ss.setActiveSheet(ws);
+    dropCache_();
   } finally {
     lock.releaseLock();
   }
@@ -576,15 +610,20 @@ function setup() {
   ws.getRange('C:C').setNumberFormat('@');
   ws.getRange('A2:A').setNumberFormat('dd.MM.yyyy HH:mm');
   ws.getRange('I2:I').setNumberFormat('#,##0 "$"');
+  // Бали = «Бали за 1» з матриці × кількість. Завдання шукається за кодом («С01 · …» або просто «С01»),
+  // а якщо коду немає — за назвою. Порожня кількість = 1.
+  const M = "'" + S.MATRIX + "'!";
   ws.getRange('H2').setFormula(
-    "=ARRAYFORMULA(IF(F2:F=\"\",\"\",IFERROR(VLOOKUP(REGEXEXTRACT(F2:F,\"^[^ ]+\"),'" + S.MATRIX + "'!A2:D,4,FALSE)*G2:G,0)))");
+    '=ARRAYFORMULA(IF(F2:F="","",IFERROR(VLOOKUP(TRIM(REGEXEXTRACT(F2:F&" ","^([^ ·]+)")),{' + M + 'A2:A,' + M + 'D2:D},2,FALSE),' +
+    'IFERROR(VLOOKUP(TRIM(F2:F),{' + M + 'C2:C,' + M + 'D2:D},2,FALSE),0))*IF(G2:G="",1,G2:G)))');
   ws.getRange('I2').setFormula(
     "=ARRAYFORMULA(IF(H2:H=\"\",\"\",H2:H*'" + S.SETTINGS + "'!B2))");
 
   const dv = SpreadsheetApp.newDataValidation;
   ws.getRange('D2:D').setDataValidation(dv().requireValueInList(RANKS, true).build());
   ws.getRange('E2:E').setDataValidation(dv().requireValueInList(UNITS, true).build());
-  ws.getRange('F2:F').setDataValidation(dv().requireValueInRange(mx.getRange('I2:I'), true).build());
+  ws.getRange('F2:F').setDataValidation(dv().requireValueInRange(mx.getRange('I2:I'), true)
+    .setHelpText('Оберіть завдання зі списку — бали порахуються автоматично').build());
   ws.getRange('G2:G').setDataValidation(dv().requireNumberGreaterThan(0).setAllowInvalid(false).build());
   ws.getRange('L2:L').setDataValidation(dv().requireValueInList(STATUSES, true).build());
 
