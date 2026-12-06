@@ -159,6 +159,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(30px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:.25s;z-index:20;max-width:calc(100% - 32px)}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--acc);color:#fff}
+.busy{opacity:.6;cursor:progress}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
 .modal.on{display:flex}
 .modal .card{max-width:440px;width:100%}
@@ -232,7 +233,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
             <div><label for="unit">Підрозділ</label><select id="unit"></select></div>
           </div>
           <div class="hint" id="whoHint">Дані запам'ятовуються на цьому пристрої.</div>
-          <div class="hint" id="blankHint" hidden style="margin-top:8px">Зручніше в таблиці? <a id="blankA" target="_blank" rel="noopener"><b>Бланк подачі в Google Таблиці ↗</b></a>: займіть вільний рядок, заповніть і поставте галочку «Подати». Потрапить у той самий звіт.</div>
+          <div class="hint" id="blankHint" hidden style="margin-top:8px">Зручніше в таблиці? <a id="blankA" target="_blank" rel="noopener"><b>Таблиця подачі ↗</b></a>: створіть свій особистий аркуш на «Старті», заповніть і поставте галочку «Подати». Потрапить у той самий звіт.</div>
         </div>
         <div class="card">
           <h2>Активності за тиждень</h2>
@@ -242,7 +243,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
         </div>
         <div class="card" id="tplCard" hidden>
           <h2>Подати з таблиці</h2>
-          <p class="hint" style="margin-top:-6px">Зручніше в Google Таблиці? Відкрийте <a id="tplA" target="_blank" rel="noopener"><b>Шаблон 1 ↗</b></a>, зробіть копію (Файл → Створити копію), заповніть шапку й активності, увімкніть «Поділитися → Усі, хто має посилання: Читач» і вставте посилання сюди. Нові рядки в тій самій копії можна подати ще раз.</p>
+          <p class="hint" style="margin-top:-6px"><b>Найпростіше:</b> відкрийте <a class="blankA2" target="_blank" rel="noopener"><b>таблицю подачі ↗</b></a>, на аркуші «Старт» впишіть нік і Static ID і поставте галочку «Створити» — з'явиться ваш особистий аркуш. Зверху ваші дані й підрахунок, знизу додаєте активності з доказами, потім галочка «Подати» — і все йде в таблицю НГУ на перевірку.</p>
+          <p class="hint">Або свій файл: зробіть копію <a id="tplA" target="_blank" rel="noopener"><b>Шаблону 1 ↗</b></a> (Файл → Створити копію), заповніть, увімкніть «Поділитися → Усі, хто має посилання: Читач» і вставте посилання сюди.</p>
           <div class="row" style="margin:0"><input id="tplUrl" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px" aria-label="Посилання на вашу копію шаблону"><button class="btn pri" id="tplGo">Подати з таблиці</button></div>
           <div class="okbox" id="tplOk" hidden style="margin-top:12px"></div>
         </div>
@@ -488,8 +490,9 @@ function personalHTML(r,sid){
     '<div class="row">'+(r.fileUrl?'<button class="btn sm pri" data-copy="'+esc(r.fileUrl)+'">Копіювати посилання на звіт (таблиця)</button><a class="btn sm" href="'+esc(r.fileUrl)+'" target="_blank" rel="noopener">Звіт у таблиці ↗</a>':'<button class="btn sm pri" data-copy="'+esc(url)+'">Копіювати посилання на звіт</button>')+'</div>'+(r.fileUrl?'<p class="hint" style="margin-top:-6px">Посилання на таблицю відкривається лише на перегляд: видно тільки ваш звіт.</p>':'')+
     (rows.length?'<div class="scroll"><table class="stack"><thead><tr><th>Дата</th><th>Вид роботи</th><th class="n">К-сть</th><th class="n">Балів за 1</th><th class="n">Разом</th><th class="n">Сума</th><th>Докази + опис</th><th>Статус</th></tr></thead><tbody>'+rows.map(x=>'<tr><td data-l="Дата">'+esc(x.date||x.time)+'</td><td data-l="Вид роботи">'+esc(x.task)+(x.src==='Вручну'?' <span class="hint">(вручну)</span>':'')+'</td><td class="n" data-l="К-сть">'+x.qty+'</td><td class="n" data-l="Балів за 1">'+(Number(x.ppu)||0)+'</td><td class="n" data-l="Разом"><b>'+x.pts+'</b></td><td class="n" data-l="Сума">'+money(x.sum)+'</td><td data-l="Докази">'+(x.proof?link(x.proof):'—')+(x.desc?'<div class="hint" style="margin:2px 0 0">'+esc(x.desc)+'</div>':'')+'</td><td data-l="Статус"><span class="st '+stc(x.status)+'">'+esc(x.status)+'</span></td></tr>').join('')+'<tr class="tot"><td colspan="4" data-l=""><b>Разом схвалено</b></td><td class="n" data-l="Бали"><b>'+pts+'</b></td><td class="n" data-l="Сума"><b>'+money(sum)+'</b></td><td colspan="2" data-l=""></td></tr></tbody></table></div>':'<div class="empty">Цього тижня активностей ще немає.</div>');
 }
-async function showMine(sid){sid=String(sid||'').trim();if(!sid)return;$('mSid').value=sid;$('mOut').innerHTML='<div class="skel" style="height:220px"></div>';
-  try{const r=await api('lookup',{static:sid});if($('mSid').value.trim()===sid)$('mOut').innerHTML=personalHTML(r,sid);}catch(e){$('mOut').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
+const mineC={};
+async function showMine(sid){sid=String(sid||'').trim();if(!sid)return;$('mSid').value=sid;$('mOut').innerHTML=mineC[sid]?personalHTML(mineC[sid],sid):'<div class="skel" style="height:220px"></div>';
+  try{const r=await api('lookup',{static:sid});mineC[sid]=r;if($('mSid').value.trim()===sid)$('mOut').innerHTML=personalHTML(r,sid);}catch(e){if(!mineC[sid])$('mOut').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
 $('mGo').addEventListener('click',()=>{const v=$('mSid').value.trim();if(!/^\d{1,7}$/.test(v)){toast('Static ID — лише цифри',true);return;}if(location.hash==='#r/'+v)showMine(v);else location.hash='r/'+v;});
 $('mSid').addEventListener('keydown',e=>{if(e.key==='Enter')$('mGo').click();});
 
@@ -506,7 +509,16 @@ const uName=u=>u==='Командування'?'Керівництво':u;
 const tabsFor=()=>A.role==='leader'?[['faction','Фракція'],['queue','Звіти бійців'],['pay','Виплати'],['matrix','Матриця'],['roster','Особовий склад'],['archive','Архів'],['settings','Налаштування']]:[['queue','Мій відділ · '+uName(A.unit)],['archive','Архів']];
 function renderTabs(){const T=tabsFor();if(!T.some(t=>t[0]===aTab))aTab=T[0][0];$('aTabs').innerHTML=T.map(t=>'<button class="chip" data-t="'+t[0]+'" aria-pressed="'+(t[0]===aTab)+'">'+esc(t[1])+'</button>').join('');}
 function showAdmin(){$('aLogin').hidden=!!token;$('aPanel').hidden=!token;if(token&&!A)loadAdmin();}
-async function loadAdmin(){const hd=$('aPanel').firstElementChild;hd.hidden=true;if(!A)$('aBody').innerHTML='<div class="kpis"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="skel" style="height:300px"></div>';$('aRefresh').disabled=true;try{A=await api('adminData');mx=null;ro=null;renderAdmin();}catch(e){toast(e.message,true);}$('aRefresh').disabled=false;hd.hidden=false;}
+/* Адмінка: спершу миттєво показуємо збережені дані (з минулого відкриття), потім тихо оновлюємо з таблиці */
+const aKey=()=>'ngu2-admin-'+String(token).slice(0,12);
+function aSave(){try{if(A&&token)sessionStorage.setItem(aKey(),JSON.stringify(A));}catch(e){}}
+function aCached(){try{return JSON.parse(sessionStorage.getItem(aKey())||'null');}catch(e){return null;}}
+async function loadAdmin(){const hd=$('aPanel').firstElementChild,t0=token;
+  if(!A){const c=aCached();if(c){A=c;mx=null;ro=null;renderAdmin();}}
+  const quiet=!!A;if(!quiet){hd.hidden=true;$('aBody').innerHTML='<div class="kpis"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="skel" style="height:300px"></div>';}
+  $('aRefresh').disabled=true;$('aRefresh').classList.add('busy');
+  try{const d=await api('adminData');if(token!==t0)return;const editing=document.querySelector('.modal.on');A=d;aSave();if(!editing){mx=null;ro=null;renderAdmin();}}catch(e){if(token===t0)toast(e.message,true);}
+  $('aRefresh').disabled=false;$('aRefresh').classList.remove('busy');hd.hidden=false;}
 const price=()=>A&&A.settings?A.settings.price:(C?C.price:500);
 function recalcWeek(){const rows=A.rows.map(r=>({...r,pts:Number(r.pts)||0}));const w=summ(rows,price());A.week=w;}
 function findRow(row){const list=arch?arch.rows:A.rows;return list.find(r=>r.row===row);}
@@ -594,7 +606,7 @@ $('aOut').addEventListener('click',()=>{const t=token;token='';A=null;arch=null;
 $('aRefresh').addEventListener('click',()=>{arch=null;loadAdmin();});
 $('aTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;aTab=b.dataset.t;arch=null;document.querySelectorAll('#aTabs .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAdmin();});
 const checker=()=>ls.get('ngu2-checker','')||(A&&A.role==='unit'?'Начальник · '+A.unit:'Лідер');
-function renderAdmin(){
+function renderAdmin(){aSave();
   if(!A)return;renderTabs();const b=$('aBody'),s=A.settings,kp=L=>'<div class="kpis">'+L.map(k=>'<div class="kpi"><small>'+k[0]+'</small><b'+(k[2]?' style="color:'+k[2]+'"':'')+'>'+esc(k[1])+'</b></div>').join('')+'</div>';
   if(aTab==='faction'){
     const per=UNITS.map(u=>{const rs=A.rows.filter(r=>r.unit===u),w=summ(rs,price());return {u,pl:new Set(rs.map(r=>r.static||r.nick)).size,n:rs.length,pend:w.pending,pts:w.approvedPts,sum:w.approvedSum,rd:(A.readiness||{})[u]||{}};});
@@ -703,8 +715,8 @@ function applyConfig(c){
   C=c;$('pWeek').textContent=c.weekLabel;
   const off=!!c.closed;$('pOpen').classList.toggle('off',off);$('pOpen').lastElementChild.textContent=off?'Подачу закрито':'Подача до нд '+c.deadlineHour+':00';
   if(c.sheetUrl){$('pSheet').hidden=false;$('pSheet').href=c.sheetUrl;}
-  $('blankHint').hidden=!c.blankUrl;if(c.blankUrl)$('blankA').href=c.blankUrl;
-  $('tplCard').hidden=!c.tplUrl;if(c.tplUrl)$('tplA').href=c.tplUrl;
+  $('blankHint').hidden=!c.blankUrl;if(c.blankUrl)$('blankA').href=c.blankUrl;document.querySelectorAll('.blankA2').forEach(a=>{if(c.blankUrl)a.href=c.blankUrl;});
+  $('tplCard').hidden=!(c.tplUrl||c.blankUrl);if(c.tplUrl)$('tplA').href=c.tplUrl;
   $('rMeta').textContent='1 бал = '+money(c.price)+' · фонд тижня '+money(c.fund)+(off?' · '+c.closed:'');
   $('chain').innerHTML='<span>Боєць: до <b>нд '+c.deadlineHour+':00</b></span><span>Начальник відділу: до <b>17:30</b></span><span>Лідер: до <b>18:30</b></span><span>Мінфін: <b>18:30–20:00</b></span>';
   renderActs();renderWeek();
