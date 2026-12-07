@@ -233,7 +233,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
             <div><label for="unit">Підрозділ</label><select id="unit"></select></div>
           </div>
           <div class="hint" id="whoHint">Дані запам'ятовуються на цьому пристрої.</div>
-          <div class="hint" id="blankHint" hidden style="margin-top:8px">Зручніше в таблиці? <a id="blankA" target="_blank" rel="noopener"><b>Таблиця подачі ↗</b></a>: створіть свій особистий аркуш на «Старті», заповніть і поставте галочку «Подати». Потрапить у той самий звіт.</div>
+          <div class="hint" id="blankHint" hidden style="margin-top:8px">Зручніше в таблиці? Зробіть копію <a id="blankA" target="_blank" rel="noopener"><b>шаблону ↗</b></a>, заповніть і вставте посилання нижче в «Подати з таблиці».</div>
         </div>
         <div class="card">
           <h2>Активності за тиждень</h2>
@@ -243,8 +243,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
         </div>
         <div class="card" id="tplCard" hidden>
           <h2>Подати з таблиці</h2>
-          <p class="hint" style="margin-top:-6px"><b>Найпростіше:</b> відкрийте <a class="blankA2" target="_blank" rel="noopener"><b>таблицю подачі ↗</b></a>, на аркуші «Старт» впишіть нік і Static ID і поставте галочку «Створити» — з'явиться ваш особистий аркуш. Зверху ваші дані й підрахунок, знизу додаєте активності з доказами, потім галочка «Подати» — і все йде в таблицю НГУ на перевірку.</p>
-          <p class="hint">Або свій файл: зробіть копію <a id="tplA" target="_blank" rel="noopener"><b>Шаблону 1 ↗</b></a> (Файл → Створити копію), заповніть, увімкніть «Поділитися → Усі, хто має посилання: Читач» і вставте посилання сюди.</p>
+          <p class="hint" style="margin-top:-6px">1) Відкрийте <a id="tplA" target="_blank" rel="noopener"><b>шаблон звіту ↗</b></a> → Файл → Створити копію. 2) Заповніть шапку (нік, Static ID, звання, відділ) і рядки активностей з доказами. 3) «Поділитися» → «Усі, хто має посилання: Читач». 4) Вставте посилання на свою копію сюди й натисніть «Подати з таблиці».</p>
           <div class="row" style="margin:0"><input id="tplUrl" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px" aria-label="Посилання на вашу копію шаблону"><button class="btn pri" id="tplGo">Подати з таблиці</button></div>
           <div class="okbox" id="tplOk" hidden style="margin-top:12px"></div>
         </div>
@@ -715,8 +714,8 @@ function applyConfig(c){
   C=c;$('pWeek').textContent=c.weekLabel;
   const off=!!c.closed;$('pOpen').classList.toggle('off',off);$('pOpen').lastElementChild.textContent=off?'Подачу закрито':'Подача до нд '+c.deadlineHour+':00';
   if(c.sheetUrl){$('pSheet').hidden=false;$('pSheet').href=c.sheetUrl;}
-  $('blankHint').hidden=!c.blankUrl;if(c.blankUrl)$('blankA').href=c.blankUrl;document.querySelectorAll('.blankA2').forEach(a=>{if(c.blankUrl)a.href=c.blankUrl;});
-  $('tplCard').hidden=!(c.tplUrl||c.blankUrl);if(c.tplUrl)$('tplA').href=c.tplUrl;
+  $('blankHint').hidden=!c.tplUrl;if(c.tplUrl)$('blankA').href=c.tplUrl;
+  $('tplCard').hidden=!c.tplUrl;if(c.tplUrl)$('tplA').href=c.tplUrl;
   $('rMeta').textContent='1 бал = '+money(c.price)+' · фонд тижня '+money(c.fund)+(off?' · '+c.closed:'');
   $('chain').innerHTML='<span>Боєць: до <b>нд '+c.deadlineHour+':00</b></span><span>Начальник відділу: до <b>17:30</b></span><span>Лідер: до <b>18:30</b></span><span>Мінфін: <b>18:30–20:00</b></span>';
   renderActs();renderWeek();
