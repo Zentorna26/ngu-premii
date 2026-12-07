@@ -233,7 +233,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
             <div><label for="unit">Підрозділ</label><select id="unit"></select></div>
           </div>
           <div class="hint" id="whoHint">Дані запам'ятовуються на цьому пристрої.</div>
-          <div class="hint" id="blankHint" hidden style="margin-top:8px">Зручніше в таблиці? Зробіть копію <a id="blankA" target="_blank" rel="noopener"><b>шаблону ↗</b></a>, заповніть і вставте посилання нижче в «Подати з таблиці».</div>
+          <div class="hint" id="blankHint" hidden style="margin-top:8px">Зручніше в таблиці? Зробіть копію <a id="blankA" target="_blank" rel="noopener"><b>шаблону ↗</b></a>, заповніть і натисніть у ній зелену кнопку «Подати в таблицю НГУ».</div>
         </div>
         <div class="card">
           <h2>Активності за тиждень</h2>
@@ -243,7 +243,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
         </div>
         <div class="card" id="tplCard" hidden>
           <h2>Подати з таблиці</h2>
-          <p class="hint" style="margin-top:-6px">1) Відкрийте <a id="tplA" target="_blank" rel="noopener"><b>шаблон звіту ↗</b></a> → Файл → Створити копію. 2) Заповніть шапку (нік, Static ID, звання, відділ) і рядки активностей з доказами. 3) «Поділитися» → «Усі, хто має посилання: Читач». 4) Вставте посилання на свою копію сюди й натисніть «Подати з таблиці».</p>
+          <p class="hint" style="margin-top:-6px">1) Відкрийте <a id="tplA" target="_blank" rel="noopener"><b>шаблон звіту ↗</b></a> → Файл → Створити копію. 2) Заповніть шапку (нік, Static ID, звання, відділ) і рядки активностей з доказами. 3) Натисніть у копії зелену кнопку <b>«Подати в таблицю НГУ»</b> (перший раз Google попросить дозвіл). Нові рядки можна дописувати й тиснути ще раз.</p>
+          <p class="hint">Або: «Поділитися» → «Усі, хто має посилання: Читач» і вставте посилання на копію сюди.</p>
           <div class="row" style="margin:0"><input id="tplUrl" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px" aria-label="Посилання на вашу копію шаблону"><button class="btn pri" id="tplGo">Подати з таблиці</button></div>
           <div class="okbox" id="tplOk" hidden style="margin-top:12px"></div>
         </div>
