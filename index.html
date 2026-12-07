@@ -88,9 +88,10 @@ input:hover,select:hover,textarea:hover{border-color:var(--line)}
 .rules li{padding:4px 0 4px 16px;position:relative}
 .rules li::before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;border-radius:50%;background:var(--g2)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--sh)}
+.kpi{min-width:0;overflow:hidden;container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--sh)}
 .kpi small{display:block;color:var(--mut);font-size:13px;font-weight:600}
-.kpi b{font:700 26px Unbounded,sans-serif;white-space:nowrap;letter-spacing:-.03em}
+.kpi b{display:block;font:700 26px Unbounded,sans-serif;white-space:nowrap;letter-spacing:-.03em}
+.kpi b.long{font-size:min(26px,11.5cqi)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -499,7 +500,7 @@ $('mSid').addEventListener('keydown',e=>{if(e.key==='Enter')$('mGo').click();});
 
 function renderWeek(){
   const w=C.week;
-  $('kpis').innerHTML=[['Подач',w.total],['Чекають перевірки',w.pending],['Схвалено балів',w.approvedPts],['До виплати',money(w.approvedSum)],['Залишок фонду',money(C.fund-w.approvedSum)]].map(k=>'<div class="kpi"><small>'+k[0]+'</small><b>'+esc(k[1])+'</b></div>').join('');
+  $('kpis').innerHTML=[['Подач',w.total],['Чекають перевірки',w.pending],['Схвалено балів',w.approvedPts],['До виплати',money(w.approvedSum)],['Залишок фонду',money(C.fund-w.approvedSum)]].map(k=>'<div class="kpi"><small>'+k[0]+'</small><b'+(String(k[1]).length>8?' class="long"':'')+'>'+esc(k[1])+'</b></div>').join('');
   const max=Math.max(1,...w.people.map(p=>p.approved+p.pending));
   $('board').innerHTML=w.people.length?'<table class="stack"><thead><tr><th>#</th><th>Боєць</th><th>Підрозділ</th><th class="n">Схвалено</th><th class="n">На перевірці</th><th class="n">До виплати</th></tr></thead><tbody>'+w.people.map((p,i)=>'<tr><td data-l="Місце">'+(i+1)+'</td><td data-l="Боєць"><b>'+esc(p.nick)+'</b> <span class="hint">'+esc(p.static)+'</span><div class="bar" style="width:'+Math.round(p.approved/max*100)+'%"></div></td><td data-l="Підрозділ">'+esc(p.unit)+'</td><td class="n" data-l="Схвалено">'+p.approved+' б.</td><td class="n" data-l="На перевірці">'+p.pending+' б.</td><td class="n" data-l="До виплати">'+money(p.sum)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Подач ще немає.</div>';
 }
@@ -608,7 +609,7 @@ $('aRefresh').addEventListener('click',()=>{arch=null;loadAdmin();});
 $('aTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;aTab=b.dataset.t;arch=null;document.querySelectorAll('#aTabs .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAdmin();});
 const checker=()=>ls.get('ngu2-checker','')||(A&&A.role==='unit'?'Начальник · '+A.unit:A&&A.cur?'Куратор':'Лідер');
 function renderAdmin(){aSave();$('aWho').textContent=A?(A.cur?'Куратор':A.role==='leader'?'Лідер':'Начальник · '+uName(A.unit)):'';
-  if(!A)return;renderTabs();const b=$('aBody'),s=A.settings,kp=L=>'<div class="kpis">'+L.map(k=>'<div class="kpi"><small>'+k[0]+'</small><b'+(k[2]?' style="color:'+k[2]+'"':'')+'>'+esc(k[1])+'</b></div>').join('')+'</div>';
+  if(!A)return;renderTabs();const b=$('aBody'),s=A.settings,kp=L=>'<div class="kpis">'+L.map(k=>'<div class="kpi"><small>'+k[0]+'</small><b'+(String(k[1]).length>8?' class="long"':'')+(k[2]?' style="color:'+k[2]+'"':'')+'>'+esc(k[1])+'</b></div>').join('')+'</div>';
   if(aTab==='faction'){
     const per=UNITS.map(u=>{const rs=A.rows.filter(r=>r.unit===u),w=summ(rs,price());return {u,pl:new Set(rs.map(r=>r.static||r.nick)).size,n:rs.length,pend:w.pending,pts:w.approvedPts,sum:w.approvedSum,rd:(A.readiness||{})[u]||{}};});
     const T=per.reduce((a,x)=>({pl:a.pl+x.pl,n:a.n+x.n,pend:a.pend+x.pend,pts:a.pts+x.pts,sum:a.sum+x.sum}),{pl:0,n:0,pend:0,pts:0,sum:0}),rn=per.filter(x=>x.rd.ready).length,fr=A.factionReady;
