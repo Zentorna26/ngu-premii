@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="2026-12-07.4">
+<meta name="app-version" content="2026-12-08.1">
 <title>НГУ · Премії</title>
 <script>try{var t=JSON.parse(localStorage.getItem("ngu2-theme"));if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
 /* VOICE modern service tool for a military RP faction: confident, clean, fast
    IDEA a duty app: you build a report from task cards, the right panel is the live report that goes to the sheet
@@ -229,8 +232,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
         <div class="card">
           <h2>Хто подає</h2>
           <div class="f">
-            <div><label for="sid">Static ID</label><input id="sid" inputmode="numeric" autocomplete="off" placeholder="напр. 104233"></div>
-            <div><label for="nick">Нік (Ім'я Прізвище)</label><input id="nick" autocomplete="off"></div>
+            <div><label for="sid">Static ID</label><input id="sid" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="напр. 104233"></div>
+            <div><label for="nick">Нік (Ім'я Прізвище)</label><input id="nick" autocomplete="off" maxlength="40"></div>
             <div><label for="rank">Звання</label><select id="rank"></select></div>
             <div><label for="unit">Підрозділ</label><select id="unit"></select></div>
           </div>
@@ -392,8 +395,10 @@ const Demo={
 let token=ls.get('ngu2-token','');
 async function api(a,p={}){
   if(!API_URL){await new Promise(r=>setTimeout(r,150));return Demo[a]({...p,token});}
-  const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...p,token}),redirect:'follow'});
-  const j=await res.json();
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),45000);let j;
+  try{const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...p,token}),redirect:'follow',signal:ac.signal});j=await res.json();}
+  catch(e){throw new Error(e&&e.name==='AbortError'?'Сервер Google не відповів за 45 с. Спробуйте ще раз.':'Немає зв\'язку з сервером. Перевірте інтернет і спробуйте ще раз.');}
+  finally{clearTimeout(tm);}
   if(!j.ok){if(/Сесія/.test(j.error)){token='';ls.set('ngu2-token','');showAdmin();}throw new Error(j.error);}
   return j.data;
 }
@@ -416,7 +421,7 @@ function actHTML(a,i){const m=mOf(a.code);if(!m)return '';const dis=locked()?' d
   return '<div class="acard" data-i="'+i+'"><div class="top"><div><div class="nm">'+esc(m.name)+'</div><div class="hint" style="margin:2px 0 0">'+esc(m.code)+' · '+m.points+' б. за 1 · ліміт '+(m.limit||'∞')+' на тиждень · доказ: '+esc(m.proof)+'</div></div><div class="tr"><span class="pts">'+(m.points*a.qty)+' б.</span><button type="button" class="x" data-rm="'+i+'" aria-label="Прибрати: '+esc(m.name)+'"'+dis+'>×</button></div></div>'+
   '<div class="g3"><div><label>Кількість</label><div class="step"><button type="button" data-d="-1" aria-label="Менше"'+dis+'>−</button><output>'+a.qty+'</output><button type="button" data-d="1" aria-label="Більше"'+dis+'>+</button></div></div>'+
   '<div><label for="ad'+i+'">Дата</label><input type="date" id="ad'+i+'" data-f="date" value="'+esc(a.date)+'" min="'+monday()+'" max="'+today()+'"'+dis+'></div>'+
-  '<div><label for="ap'+i+'">Доказ (посилання)</label><input id="ap'+i+'" data-f="proof" value="'+esc(a.proof)+'" placeholder="https://imgur.com/…"'+dis+'></div></div>'+
+  '<div><label for="ap'+i+'">Доказ (посилання)</label><input id="ap'+i+'" data-f="proof" value="'+esc(a.proof)+'" maxlength="400" inputmode="url" placeholder="https://imgur.com/…"'+dis+'></div></div>'+
   '<div><label for="ao'+i+'">Короткий опис (необов\'язково)</label><input id="ao'+i+'" data-f="desc" value="'+esc(a.desc)+'" maxlength="200" placeholder="напр. КПП, 19:00–20:00, разом із сержантом Ковалем"'+dis+'></div></div>';}
 function renderActs(){
   const L=locked(),u=$('unit').value;
@@ -452,7 +457,7 @@ $('pk').addEventListener('click',e=>{if(e.target===$('pk')){closePicker();return
   const last=$('acts').lastElementChild;if(last){last.scrollIntoView({block:'nearest',behavior:'smooth'});const inp=last.querySelector('[data-f=proof]');inp&&inp.focus({preventScroll:true});}});
 $('acts').addEventListener('click',e=>{if(locked())return;const rm=e.target.closest('[data-rm]');if(rm){acts.splice(Number(rm.dataset.rm),1);renderActs();return;}
   const b=e.target.closest('button[data-d]');if(!b)return;const card=b.closest('.acard'),i=Number(card.dataset.i),a=acts[i],m=mOf(a.code);
-  const max=m.limit?m.limit-usedOf(a.code,a):99,nq=Math.max(1,Math.min(max,a.qty+Number(b.dataset.d)));
+  const max=Math.min(50,m.limit?m.limit-usedOf(a.code,a):50),nq=Math.max(1,Math.min(max,a.qty+Number(b.dataset.d)));
   if(nq===a.qty){if(Number(b.dataset.d)>0&&m.limit)toast('Ліміт «'+m.name+'»: '+m.limit+' на тиждень',true);return;}
   a.qty=nq;card.outerHTML=actHTML(a,i);renderRep();saveDraft();const nb=$('acts').querySelector('.acard[data-i="'+i+'"] button[data-d="'+b.dataset.d+'"]');nb&&nb.focus();});
 $('acts').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const i=Number(e.target.closest('.acard').dataset.i);acts[i][f]=e.target.value;if(f==='date')renderRep();saveDraft();});
@@ -462,6 +467,8 @@ let lt,lastLook='';$('sid').addEventListener('input',()=>{saveMe();renderRep();c
 const reportUrl=sid=>location.origin+location.pathname+'#r/'+sid;
 $('go').addEventListener('click',async()=>{
   const miss=acts.find(a=>!String(a.proof||'').trim());if(miss){toast('Додайте доказ для «'+mOf(miss.code).name+'»',true);const i=acts.indexOf(miss);$('ap'+i)&&$('ap'+i).focus();return;}
+  const bad=acts.find(a=>!/https?:\/\/\S+/i.test(a.proof));if(bad){toast('Доказ для «'+mOf(bad.code).name+'» має бути посиланням (https://…)',true);const i=acts.indexOf(bad);$('ap'+i)&&$('ap'+i).focus();return;}
+  const od=acts.find(a=>a.date&&(a.date<monday()||a.date>today()));if(od){toast('Дата для «'+mOf(od.code).name+'» — лише цього тижня',true);return;}
   const items=acts.map(a=>({code:a.code,qty:a.qty,proof:a.proof,date:a.date,desc:a.desc}));
   $('go').disabled=true;$('go').textContent='Записую в таблицю…';
   try{const sid=$('sid').value.trim();const r=await api('submit',{data:{nick:$('nick').value,static:sid,rank:$('rank').value,unit:$('unit').value,items}});
